@@ -405,12 +405,13 @@ jobs:
         if: inputs.use_ccache_cache == true &&
             ( inputs.ccache_type != 'kernel' || inputs.upload_ccache_cache != true || (github.event_name != 'push' && github.event_name != 'workflow_dispatch'))
         working-directory: openwrt
+        env:
+          S3_LINK: ${{ vars.CCACHE_S3_PUBLIC_URL || 'https://s3-ccache.openwrt-ci.ansuel.com' }}
         run: |
-          S3_LINK=https://s3-ccache.openwrt-ci.ansuel.com
           CCACHE_TAR=${{ needs.setup_build.outputs.ccache_name }}.tar
 
-          if curl -o /dev/null -s --head --fail $S3_LINK/$CCACHE_TAR; then
-            wget -O - $S3_LINK/$CCACHE_TAR | tar -xf -
+          if curl -o /dev/null -s --head --fail "$S3_LINK/$CCACHE_TAR"; then
+            wget -O - "$S3_LINK/$CCACHE_TAR" | tar -xf -
             echo "cache-hit=true" >> $GITHUB_OUTPUT
           fi
 

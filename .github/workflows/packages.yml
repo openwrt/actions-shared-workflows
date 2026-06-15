@@ -45,11 +45,11 @@ jobs:
       build_all_modules: true
       build_full: true
       ccache_type: packages
-      upload_ccache_cache: ${{ github.repository_owner == 'openwrt' }}
+      upload_ccache_cache: ${{ github.repository_owner == 'openwrt' || vars.CCACHE_S3_PUBLIC_URL != '' }}
       check_packages_list: ${{ needs.determine_changed_packages.outputs.changed_packages }}
 
   upload-ccache-cache-in-s3:
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository_owner == 'openwrt'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.repository_owner == 'openwrt' || vars.CCACHE_S3_PUBLIC_URL != '')
     name: Upload ccache cache to s3
     needs: build
     strategy:
