@@ -37,6 +37,11 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -euo pipefail
+          # required: true only makes the key mandatory, not its value
+          if [ -z "$ROUTINE_ID" ] || [ -z "$ROUTINE_TOKEN" ]; then
+            echo "::error::routine_id or llm_routine_token is empty, set both in the calling repository"
+            exit 1
+          fi
           # Strip CR/LF — these would split into fake key=value lines on the
           # routine side and could overwrite earlier keys (e.g. base_repo).
           PR_TITLE=$(printf %s "$PR_TITLE" | tr -d '\r\n')
