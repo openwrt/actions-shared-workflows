@@ -52,6 +52,24 @@ check_hardcoded_paths() {
 	return 0
 }
 
+# Libraries can be next to the programs in /usr/libexec. A static program has no
+# interpreter, and not every other one is marked as position-independent.
+is_program() {
+	readelf -hl "$1" 2>/dev/null | grep -qE 'INTERP|EXEC|Position-Independent'
+}
+
+# Prints the signal if the command that wrote the log of time has crashed
+get_crash_signal() {
+	local signal
+	signal=$(sed -n 's/^Command terminated by signal //p' "$1")
+	[ -n "$signal" ] || return 0
+
+	signal=$(kill -l "$signal")
+	case "$signal" in
+	ILL|TRAP|ABRT|BUS|FPE|SEGV|SYS) echo "SIG$signal" ;;
+	esac
+}
+
 check_exec() {
 	local file="$1"
 	local skip_version_check="${2:-0}"
@@ -83,17 +101,33 @@ check_exec() {
 	# Check the actual file last
 	files_to_check="$files_to_check $file"
 
-	local output
+	local output signal
+	local log=/tmp/check_exec.log
+	local started=0
 	for check_file in $files_to_check; do
 		for flag in --version -version version -v -V --help -help -?; do
-			output=$(timeout --kill-after=5s 10s "$check_file" "$flag" 2>&1) || true
+			# The exit status does not tell if a program crashed, because some
+			# exit with 128 or more. Without the path, time would use the
+			# timeout applet of BusyBox.
+			output=$(time -o "$log" /usr/bin/timeout --kill-after=5s 10s "$check_file" "$flag" 2>&1) || true
+			signal=$(get_crash_signal "$log")
 
 			if echo "$output" | grep -F "$PKG_VERSION"; then
+				[ -z "$signal" ] || status_warn "File $check_file prints its version and crashes with $signal"
 				status_pass "Version check ($check_file)"
 				return 0
 			fi
+
+			[ -n "$signal" ] || started=1
 		done
 	done
+
+	# Some programs only crash on a flag that they don't know, so this needs a
+	# crash with every flag
+	if [ "$started" = 0 ] && is_program "$file"; then
+		status_fail "File $file crashes at start with $signal"
+		return 1
+	fi
 
 	status_warn "Version check ($file)"
 
